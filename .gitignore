@@ -1,0 +1,6 @@
+# Cloned + built dependencies (Edrakon, KoboldOSC) — installed locally by install.sh
+/Dependencies/
+
+# .NET build output for the mod
+**/bin/
+**/obj/
