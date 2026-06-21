@@ -39,6 +39,20 @@ Quest Pro ──WiVRn──> OpenXR ──> Edrakon ──OSC /sl/...──> 127
 
 ---
 
+## Just want the mod file? 📦
+
+You don't need the installer or any build tools. **Download the prebuilt DLL directly:**
+
+➡️ **[`dist/ForceSteamLinkOSC.dll`](https://github.com/dalekcoffee/Force-SteamLink-OSC/raw/main/dist/ForceSteamLinkOSC.dll)** (right-click → *Save link as…*)
+
+Then drop it into your Resonite **`rml_mods/`** folder (you'll need
+[ResoniteModLoader](https://github.com/resonite-modding-group/ResoniteModLoader) installed —
+easiest via [Resolute](https://github.com/Gawdl3y/resolute)). That's the whole mod. You'll
+still need a tracking source streaming Steam Link-format OSC to port 9000 (e.g. **Edrakon**,
+set up below) for it to actually do anything.
+
+---
+
 ## Requirements
 
 | Component | Notes |
@@ -48,7 +62,7 @@ Quest Pro ──WiVRn──> OpenXR ──> Edrakon ──OSC /sl/...──> 127
 | Quest Pro | with Eye + Face tracking enabled and permitted, and forwarded by WiVRn |
 | Resonite | the `net10.0` build |
 | [ResoniteModLoader](https://github.com/resonite-modding-group/ResoniteModLoader) | easiest via [Resolute](https://github.com/Gawdl3y/resolute) |
-| .NET 10 SDK | the only substantial install — needed to build the mod and Edrakon (`dotnet-sdk-10.0`); Edrakon has no prebuilt releases |
+| .NET 10 SDK | needed only to build **Edrakon** (`dotnet-sdk-10.0`; Edrakon has no prebuilt releases). The **mod ships prebuilt**, so it needs no SDK. |
 | git, python3 | used by the installer to fetch the deps and edit the WiVRn config — both ship with virtually every Linux desktop (no pip packages, just python3's stdlib) |
 
 > **Minimal footprint:** the only thing most users need to install is the .NET 10 SDK
@@ -75,7 +89,8 @@ It then:
 
 1. Checks prerequisites — **WiVRn** (installed + active OpenXR runtime), .NET 10, git, python3, ResoniteModLoader.
 2. Finds your Resonite install (confirms it; asks if it can't detect it).
-3. Builds the mod against your install and drops it in `rml_mods/`.
+3. Installs the prebuilt mod into `rml_mods/` — or, if you don't use Resolute/RML, points you
+   to the mod file so you can drop it in yourself.
 4. **Asks for your consent**, then clones + builds **Edrakon** and **KoboldOSC** (third-party
    projects by **BlueCyro** — see Credits) into a `Dependencies/` folder inside this repo
    (keep the repo where it is afterwards — Edrakon runs from there).
@@ -105,19 +120,19 @@ After it finishes: **restart WiVRn**, connect the headset, and launch Resonite i
 ### 1. Prerequisites
 - WiVRn + xrizer working (you can already enter Resonite in VR).
 - ResoniteModLoader installed (via Resolute, or manually + the launch option above).
-- `.NET 10 SDK` installed (`git` and `python3` are already on essentially all desktop Linux).
+- `.NET 10 SDK` — only needed for **Edrakon** (step 3). The mod itself is prebuilt.
+  (`git` and `python3` are already on essentially all desktop Linux.)
 
-### 2. Build & install the mod
+### 2. Install the mod (prebuilt — no build needed)
+The mod ships as a ready-to-use DLL. Just copy it into your Resonite `rml_mods/` folder:
 ```bash
 git clone https://github.com/dalekcoffee/Force-SteamLink-OSC
 cd Force-SteamLink-OSC
-# Build against YOUR Resonite path (note the trailing slash):
-dotnet build -c Release src/ForceSteamLinkOSC.csproj \
-    -p:ResonitePath="$HOME/.local/share/Steam/steamapps/common/Resonite/"
-# Install it:
-cp src/bin/Release/ForceSteamLinkOSC.dll \
+cp dist/ForceSteamLinkOSC.dll \
     "$HOME/.local/share/Steam/steamapps/common/Resonite/rml_mods/"
 ```
+<sub>Advanced / rebuild from source (optional, needs the SDK + ResoniteModLoader installed):
+`dotnet build -c Release src/ForceSteamLinkOSC.csproj -p:ResonitePath="$HOME/.local/share/Steam/steamapps/common/Resonite/"` → output in `src/bin/Release/`.</sub>
 
 ### 3. Install & build Edrakon + KoboldOSC
 Edrakon depends on KoboldOSC and expects it as a **sibling** folder. From inside the cloned
@@ -194,7 +209,6 @@ cross 0.5, so make sure tracking is calibrated on your Quest Pro).
 | Symptom | Cause / fix |
 |---|---|
 | Nothing on 9000, no `registered SteamLinkOSC_Driver` in log | You're in **desktop mode**. Remove `-Screen` from launch options and enter VR — the mod only arms when a VR headset state is processed. |
-| `ss \| grep 900` shows weird ports | Grep `:9000` (with the colon) — `900` matches IPv6 address segments. |
 | Edrakon exits: *"Required extensions are missing"* | WiVRn isn't forwarding face/eye tracking. Enable Eye + Face tracking in the WiVRn dashboard and grant permissions on the headset. |
 | Receiver up but no face movement | Edrakon not running, or started without `9000` (it defaults to 8000). Check `pgrep -af Edrakon`. |
 | Mod didn't load | Confirm `-LoadAssembly Libraries/ResoniteModLoader.dll` is in launch options and the DLL is in `rml_mods/`. |
@@ -207,8 +221,18 @@ cross 0.5, so make sure tracking is calibrated on your Quest Pro).
 
 ## Updating
 
-Re-run `./install.sh` — it pulls the latest Edrakon/KoboldOSC, rebuilds everything against
-your current Resonite version, and re-applies the config.
+- **Mod:** pull the repo and re-run the installer (or just download the latest
+  [`dist/ForceSteamLinkOSC.dll`](https://github.com/dalekcoffee/Force-SteamLink-OSC/raw/main/dist/ForceSteamLinkOSC.dll)
+  into `rml_mods/`).
+- **Edrakon/KoboldOSC:** re-running `./install.sh` pulls their latest source, rebuilds them,
+  and re-applies the WiVRn hook.
+
+## Uninstalling
+
+`./uninstall.sh` removes **only** this project's components. It **lists everything it will
+remove and asks once before doing anything**, runs without `sudo`, edits the WiVRn config
+surgically (restoring your previous `application` value), and refuses to delete anything that
+isn't actually the Edrakon/KoboldOSC folder.
 
 ## Credits
 - **[Edrakon](https://github.com/BlueCyro/Edrakon)** and **[KoboldOSC](https://github.com/BlueCyro/KoboldOSC)**

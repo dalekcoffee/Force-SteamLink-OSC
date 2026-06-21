@@ -111,8 +111,9 @@ echo "${RST}"
 cat <<EOF
     This installer will, with your confirmation:
       • verify prerequisites (Linux, .NET 10 SDK, git, python3, WiVRn, ResoniteModLoader)
-      • build and install the ForceSteamLinkOSC mod into Resonite's rml_mods/
-      • clone + build Edrakon and KoboldOSC into a folder you choose
+      • install the ForceSteamLinkOSC mod (prebuilt) into Resonite's rml_mods/
+        (or, if you don't use Resolute/RML, point you to the mod file to install yourself)
+      • clone + build Edrakon and KoboldOSC (downloaded only with your consent)
       • add an auto-start hook to your WiVRn config (your existing one is preserved)
 
     It backs up every file it touches.
@@ -171,9 +172,10 @@ need_cmd python3 python3    || MISSING=1   # stdlib json only — no pip package
 if command -v dotnet >/dev/null && dotnet --list-sdks 2>/dev/null | grep -qE '^10\.'; then
     good ".NET SDK 10 present ($(dotnet --list-sdks | grep -E '^10\.' | head -1 | awk '{print $1}'))."
 else
-    err "A .NET 10 SDK is required (Resonite, Edrakon and the mod target net10.0)."
+    err "A .NET 10 SDK is required to build Edrakon (it has no prebuilt releases)."
     info "Fedora:  ${BOLD}sudo dnf install dotnet-sdk-10.0${RST}"
     info "Others:  https://dotnet.microsoft.com/download/dotnet/10.0"
+    info "(The mod itself ships prebuilt and needs no SDK — only Edrakon does.)"
     MISSING=1
 fi
 [[ "$MISSING" == 0 ]] || die "Install the missing prerequisites above and re-run."
@@ -239,36 +241,40 @@ RESONITE="$(ask "Resonite install folder" "$RESONITE")"
 RESONITE="${RESONITE%/}"
 good "Using Resonite at: $RESONITE"
 
-# ResoniteModLoader must already be installed (it needs a Steam launch option we can't set safely).
-step "Checking ResoniteModLoader"
-if [[ -f "$RESONITE/Libraries/ResoniteModLoader.dll" && -f "$RESONITE/rml_libs/0Harmony.dll" ]]; then
-    good "ResoniteModLoader found: $RESONITE/Libraries/ResoniteModLoader.dll"
-    good "0Harmony found:          $RESONITE/rml_libs/0Harmony.dll"
-    mkdir -p "$RESONITE/rml_mods"
-else
-    err "ResoniteModLoader is not installed (need Libraries/ResoniteModLoader.dll + rml_libs/0Harmony.dll)."
-    if command -v resolute >/dev/null || [[ -d "$HOME/.local/share/dev.gawdl3y.resolute" ]]; then
-        info "You appear to have ${BOLD}Resolute${RST} — open it and install 'ResoniteModLoader', then re-run this."
-    else
-        info "Easiest install is Resolute (a Resonite mod manager): https://github.com/Gawdl3y/resolute"
-    fi
-    info "However it's installed, Resonite's Steam launch options must include:"
-    info "    ${BOLD}-LoadAssembly Libraries/ResoniteModLoader.dll${RST}"
-    die "ResoniteModLoader required."
-fi
+# ---------------------------------------------------------------------------------------
+step "Step 3 / 6 — Installing the ForceSteamLinkOSC mod"
+# ---------------------------------------------------------------------------------------
+# The mod ships prebuilt (the usual way RML mods are distributed), so installing it needs
+# no build step or SDK. Advanced users can rebuild from ./src — see the README.
+MOD_DLL="$SCRIPT_DIR/dist/ForceSteamLinkOSC.dll"
+[[ -f "$MOD_DLL" ]] || die "Prebuilt mod missing at $MOD_DLL (run this from the cloned repo)."
 
-# ---------------------------------------------------------------------------------------
-step "Step 3 / 6 — Building & installing the ForceSteamLinkOSC mod"
-# ---------------------------------------------------------------------------------------
-MOD_PROJ="$SCRIPT_DIR/src/ForceSteamLinkOSC.csproj"
-[[ -f "$MOD_PROJ" ]] || die "Mod source not found at $MOD_PROJ (run this from the cloned repo)."
-info "Compiling against your installed Resonite assemblies..."
-dotnet build -c Release "$MOD_PROJ" -p:ResonitePath="$RESONITE/" \
-    | sed 's/^/      /' || die "Mod build failed (see output above)."
-MOD_DLL="$SCRIPT_DIR/src/bin/Release/ForceSteamLinkOSC.dll"
-[[ -f "$MOD_DLL" ]] || die "Build succeeded but $MOD_DLL is missing."
-cp -f "$MOD_DLL" "$RESONITE/rml_mods/ForceSteamLinkOSC.dll"
-good "Installed mod → $RESONITE/rml_mods/ForceSteamLinkOSC.dll"
+# Is ResoniteModLoader actually present in this Resonite install?
+if [[ -f "$RESONITE/Libraries/ResoniteModLoader.dll" && -f "$RESONITE/rml_libs/0Harmony.dll" ]]; then
+    good "ResoniteModLoader detected."
+    mkdir -p "$RESONITE/rml_mods"
+    cp -f "$MOD_DLL" "$RESONITE/rml_mods/ForceSteamLinkOSC.dll"
+    good "Installed mod → $RESONITE/rml_mods/ForceSteamLinkOSC.dll"
+else
+    warn "ResoniteModLoader isn't installed in this Resonite — not auto-installing the mod."
+    if command -v resolute >/dev/null || [[ -d "$HOME/.local/share/dev.gawdl3y.resolute" ]]; then
+        info "You have ${BOLD}Resolute${RST}: install 'ResoniteModLoader' in it, then re-run this installer"
+        info "(or copy the mod in manually, below)."
+    else
+        info "Install ResoniteModLoader first — easiest via Resolute: ${CYN}https://github.com/Gawdl3y/resolute${RST}"
+        info "and add ${BOLD}-LoadAssembly Libraries/ResoniteModLoader.dll${RST} to Resonite's Steam launch options."
+    fi
+    info "${BOLD}The mod file to install manually is here:${RST}"
+    info "    ${CYN}$MOD_DLL${RST}"
+    info "Drop it into your Resonite ${BOLD}rml_mods/${RST} folder once ResoniteModLoader is set up."
+    if confirm "Copy it into $RESONITE/rml_mods/ now anyway (loads once RML is installed)?"; then
+        mkdir -p "$RESONITE/rml_mods"
+        cp -f "$MOD_DLL" "$RESONITE/rml_mods/ForceSteamLinkOSC.dll"
+        good "Copied mod → $RESONITE/rml_mods/ForceSteamLinkOSC.dll"
+    else
+        warn "Skipped. Grab the mod from $MOD_DLL when ready."
+    fi
+fi
 
 # ---------------------------------------------------------------------------------------
 step "Step 4 / 6 — Installing Edrakon + KoboldOSC (the tracking source)"
