@@ -9,19 +9,7 @@ Resonite only opens that receiver (UDP 9000) when it detects a real Steam Link /
 headset, which never happens under WiVRn — so the mod registers the driver itself. Full
 explanation: **[docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)**.
 
----
-
-## Just want the mod file? 📦
-
-You don't need the installer or any build tools. **Download the prebuilt DLL directly:**
-
-➡️ **[`dist/ForceSteamLinkOSC.dll`](https://github.com/dalekcoffee/Force-SteamLink-OSC/raw/main/dist/ForceSteamLinkOSC.dll)** (right-click → *Save link as…*)
-
-Drop it into your Resonite **`rml_mods/`** folder (needs
-[ResoniteModLoader](https://github.com/resonite-modding-group/ResoniteModLoader), easiest via
-[Resolute](https://github.com/Gawdl3y/resolute)). That's the whole mod — you'll still need a
-tracking source streaming Steam Link-format OSC to port 9000 (e.g. **Edrakon**) for it to do
-anything.
+> 📦 **Just want the mod DLL (no installer, no build)?** → **[docs/DOWNLOAD.md](docs/DOWNLOAD.md)**
 
 ---
 
@@ -74,6 +62,7 @@ After it finishes: **restart WiVRn**, connect the headset, and launch Resonite i
 
 ## Documentation
 
+- 📦 **[Download the mod alone](docs/DOWNLOAD.md)** — just the DLL, no installer.
 - 📖 **[How it works](docs/HOW-IT-WORKS.md)** — what the mod patches and why.
 - 🛠 **[Manual installation](docs/MANUAL-INSTALL.md)** — do every step by hand (no installer).
 - ✅ **[Verifying & troubleshooting](docs/TROUBLESHOOTING.md)** — confirm it works, fix common issues.
