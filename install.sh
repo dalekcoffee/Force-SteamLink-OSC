@@ -67,6 +67,14 @@ confirm() {
     read -r -p "    ${CYN}${q}${RST} [y/N]: " ans || true
     [[ "$ans" =~ ^[Yy] ]]
 }
+# confirm_yes "Question?"  -> like confirm, but defaults to YES (Enter = accept).
+# Use when confirming something we already detected and expect to be right.
+confirm_yes() {
+    local q="$1" ans
+    [[ "$MODE" == quick || "$MODE" == yes ]] && return 0
+    read -r -p "    ${CYN}${q}${RST} [Y/n]: " ans || true
+    [[ ! "$ans" =~ ^[Nn] ]]
+}
 # confirm_trust "Question?"  -> like confirm, but ALWAYS prompts except in fully-unattended
 # --yes mode. Used for trust decisions (downloading + running third-party code), so 'quick'
 # mode does not silently auto-accept them.
@@ -235,8 +243,13 @@ CANDS+=( /mnt/*/SteamLibrary/steamapps/common/Resonite /run/media/*/*/steamapps/
 for c in "${CANDS[@]}"; do
     [[ -f "$c/FrooxEngine.dll" ]] && { RESONITE="$c"; break; }
 done
-if [[ -n "$RESONITE" ]]; then good "Detected: $RESONITE"; else warn "Could not auto-detect Resonite."; fi
-RESONITE="$(ask "Resonite install folder" "$RESONITE")"
+if [[ -n "$RESONITE" ]]; then
+    good "Detected: $RESONITE"
+    confirm_yes "Is this your Resonite install folder?" || RESONITE=""
+else
+    warn "Could not auto-detect Resonite."
+fi
+[[ -z "$RESONITE" ]] && RESONITE="$(ask "Enter the full path to your Resonite install folder" "")"
 [[ -f "$RESONITE/FrooxEngine.dll" ]] || die "No FrooxEngine.dll in '$RESONITE' — that isn't a Resonite install."
 RESONITE="${RESONITE%/}"
 good "Using Resonite at: $RESONITE"
@@ -297,7 +310,12 @@ cat <<EOF
 EOF
 confirm_trust "Download, build and run Edrakon + KoboldOSC from the URLs above?" \
     || die "Declined — no third-party code was downloaded. (Re-run when ready.)"
-BASE="$(ask "Folder to install Edrakon + KoboldOSC into" "$SCRIPT_DIR/Dependencies")"
+BASE_DEFAULT="$SCRIPT_DIR/Dependencies"
+if confirm_yes "Install Edrakon + KoboldOSC into $BASE_DEFAULT?"; then
+    BASE="$BASE_DEFAULT"
+else
+    BASE="$(ask "Enter the folder to install Edrakon + KoboldOSC into" "$BASE_DEFAULT")"
+fi
 BASE="${BASE%/}"
 mkdir -p "$BASE"
 
@@ -326,7 +344,11 @@ EDRAKON_BIN="$BASE/Edrakon/bin/Release/net10.0/Edrakon"
 [[ -x "$EDRAKON_BIN" ]] || die "Edrakon built but binary not found at $EDRAKON_BIN"
 good "Built Edrakon → $EDRAKON_BIN"
 
-OSC_PORT="$(ask "OSC port Resonite listens on (Steam Link default)" "9000")"
+if confirm_yes "Use the default OSC port 9000 (the Steam Link default)?"; then
+    OSC_PORT="9000"
+else
+    OSC_PORT="$(ask "Enter the OSC port Resonite listens on" "9000")"
+fi
 # Resonite's SteamLinkSettings.OSC_Port only offers 9000 (Direct) or 9015 (Alt). Any other
 # value won't be received unless that in-game setting matches — which it can't for arbitrary
 # ports. Warn so the user isn't left wondering why nothing arrives.
@@ -356,12 +378,15 @@ for c in \
 done
 if [[ -n "$WIVRN_CFG_DETECTED" ]]; then
     good "Detected WiVRn config: $WIVRN_CFG_DETECTED"
+    if confirm_yes "Use this WiVRn config for auto-start?"; then
+        WIVRN_CFG="$WIVRN_CFG_DETECTED"
+    else
+        WIVRN_CFG="$(ask "Enter the WiVRn config.json path (blank to skip auto-start)" "")"
+    fi
 else
     warn "No WiVRn config.json found. Is WiVRn installed/run at least once?"
+    WIVRN_CFG="$(ask "Enter the WiVRn config.json path (blank to skip auto-start)" "")"
 fi
-# Always confirmable: detailed mode asks (pre-filled), quick auto-accepts the detected one,
-# and if nothing was detected the empty default makes quick prompt too.
-WIVRN_CFG="$(ask "WiVRn config.json (blank to skip auto-start)" "$WIVRN_CFG_DETECTED")"
 
 if [[ -z "$WIVRN_CFG" || ! -f "$WIVRN_CFG" ]]; then
     warn "Skipping WiVRn auto-start. You can run Edrakon manually instead:"
