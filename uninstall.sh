@@ -63,7 +63,8 @@ if [[ -n "$WIVRN_CFG" && -f "$WIVRN_CFG" ]]; then
     [[ -f "$SIDECAR_PATH" ]] && DO_SIDECAR="$SIDECAR_PATH"
 fi
 
-if pgrep -f 'Edrakon/bin/Release' >/dev/null 2>&1 || pgrep -f 'Edrakon\.dll' >/dev/null 2>&1; then
+if pgrep -f 'Edrakon/bin/Release' >/dev/null 2>&1 || pgrep -f 'Edrakon\.dll' >/dev/null 2>&1 \
+   || pgrep -f 'on-headset-connect.sh' >/dev/null 2>&1; then
     DO_EDRAKON=1
 fi
 
@@ -86,7 +87,7 @@ FOUND=0
 [[ "$DO_CFG" == 1   ]] && { echo "    ${YLW}revert${RST}  WiVRn config   $WIVRN_CFG  (restore previous 'application' value)"; FOUND=1; }
 [[ -n "$DO_HOOK"    ]] && { echo "    ${RED}remove${RST}  hook script    $DO_HOOK"; FOUND=1; }
 [[ -n "$DO_SIDECAR" ]] && { echo "    ${RED}remove${RST}  sidecar file   $DO_SIDECAR"; FOUND=1; }
-[[ "$DO_EDRAKON" == 1 ]] && { echo "    ${YLW}stop${RST}    running Edrakon process(es)"; FOUND=1; }
+[[ "$DO_EDRAKON" == 1 ]] && { echo "    ${YLW}stop${RST}    running Edrakon + its WiVRn auto-start hook"; FOUND=1; }
 [[ -n "$DO_DEPS"    ]] && { echo "    ${RED}delete${RST}  deps folder    $DO_DEPS  (Edrakon + KoboldOSC)"; FOUND=1; }
 
 if [[ "$FOUND" == 0 ]]; then
@@ -141,9 +142,11 @@ if [[ -n "$DO_HOOK"    ]]; then rm -f "$DO_HOOK"    && good "Removed hook script
 if [[ -n "$DO_SIDECAR" ]]; then rm -f "$DO_SIDECAR" && good "Removed sidecar file."; fi
 
 if [[ "$DO_EDRAKON" == 1 ]]; then
-    pkill -f 'Edrakon/bin/Release' 2>/dev/null || true
-    pkill -f 'Edrakon\.dll'        2>/dev/null || true
-    good "Stopped running Edrakon."
+    # Stop the hook's relaunch loop FIRST, otherwise it would just restart Edrakon.
+    pkill -f 'on-headset-connect.sh' 2>/dev/null || true
+    pkill -f 'Edrakon/bin/Release'   2>/dev/null || true
+    pkill -f 'Edrakon\.dll'          2>/dev/null || true
+    good "Stopped running Edrakon and its auto-start hook."
 fi
 
 if [[ -n "$DO_DEPS" ]]; then rm -rf "$DO_DEPS" && good "Deleted deps folder $DO_DEPS."; fi
